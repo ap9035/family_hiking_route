@@ -28,6 +28,7 @@ DTM_INDEX_PAGE = "https://data.gov.tw/dataset/178729"
 DTM_LICENSE = "https://data.gov.tw/licenses"
 DTM_SPACING_M = 20
 CONTOUR_INTERVAL_M = 10
+INDEX_CONTOUR_INTERVAL_M = 50
 USER_AGENT = "weekly-hiking-contour-map/1.0 (+https://github.com/ap9035/family_hiking_route)"
 
 
@@ -227,6 +228,54 @@ def svg_line(points, bbox, frame):
     )
 
 
+def contour_elevation_labels(index_segments, frame, route_edges, blocked):
+    """Label index lines at their actual segment midpoints in page coordinates."""
+    left, top, width, height = frame
+    candidates = {}
+    for level, (x1, y1), (x2, y2) in index_segments:
+        x, y = (x1+x2)/2, (y1+y2)/2
+        if not (left+100 < x < left+width-95 and top+75 < y < top+height-75):
+            continue
+        if any(x0-50 < x < x1b+50 and y0-35 < y < y1b+35 for x0, y0, x1b, y1b in blocked):
+            continue
+        # Confirm enough clearance from each route segment, not just its vertices.
+        near_route = False
+        for (ax, ay), (bx, by) in route_edges:
+            if not (min(ax, bx)-65 < x < max(ax, bx)+65 and min(ay, by)-65 < y < max(ay, by)+65):
+                continue
+            dx, dy = bx-ax, by-ay
+            fraction = max(0, min(1, ((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy))) if dx or dy else 0
+            if math.hypot(x-ax-fraction*dx, y-ay-fraction*dy) < 65:
+                near_route = True
+                break
+        if near_route:
+            continue
+        angle = (math.degrees(math.atan2(y2-y1, x2-x1)) + 90) % 180 - 90
+        candidates.setdefault(level, []).append((x, y, angle))
+
+    placed = []
+    labels = []
+    # Give each visible elevation a first label before placing repeats.
+    for _ in range(2):
+        for level, choices in sorted(candidates.items(), key=lambda pair: (len(pair[1]), pair[0])):
+            def score(candidate):
+                x, y, angle = candidate
+                clearance = min((math.hypot(x-px, y-py) for px, py in placed), default=650)
+                return clearance, min(clearance, 650)-abs(angle)*2
+
+            available = [(ranking, candidate) for candidate in choices
+                         if (ranking := score(candidate))[0] >= 235]
+            if not available:
+                continue
+            _, (x, y, angle) = max(available, key=lambda item: item[0][1])
+            placed.append((x, y))
+            labels.append(
+                f'<text class="contour-elevation" text-anchor="middle" y="9" '
+                f'transform="translate({x:.2f} {y:.2f}) rotate({angle:.1f})">{level}</text>'
+            )
+    return labels
+
+
 def build_sheet(config, osm_ways, contours, bbox, scale, data_date: str) -> str:
     p = config.get("print_map", {})
     page_w, page_h = 2970, 2100  # A4 landscape, coordinates in 0.1 mm units.
@@ -238,7 +287,7 @@ def build_sheet(config, osm_ways, contours, bbox, scale, data_date: str) -> str:
     )
     title = p.get("title", f"{config['title']}｜等高線地圖")
     title = escape(title)
-    subtitle = escape(f"A4 橫式｜1:{scale:,}｜DTM 網格 20 m｜等高距 10 m｜TWD97 TM2（EPSG:3826）")
+    subtitle = escape(f"A4 橫式｜1:{scale:,}｜等高距 10 m｜粗線每 {INDEX_CONTOUR_INTERVAL_M} m，數字為海拔（公尺）｜TWD97 TM2")
     min_e, min_n, max_e, max_n = bbox
     x, y, frame_w, frame_h = frame
     grid_spacing = int(p.get("grid_spacing_m", 500))
@@ -260,13 +309,16 @@ def build_sheet(config, osm_ways, contours, bbox, scale, data_date: str) -> str:
         northing += grid_spacing
 
     contour_paths = {}
+    index_segments = []
     for level, start, end in contours:
         x1,y1=projected_xy(start,bbox,frame)
         x2,y2=projected_xy(end,bbox,frame)
         contour_paths.setdefault(level,[]).append(f"M{x1:.2f},{y1:.2f}L{x2:.2f},{y2:.2f}")
+        if level % INDEX_CONTOUR_INTERVAL_M == 0:
+            index_segments.append((level, (x1, y1), (x2, y2)))
     contour_svg=[]
     for level, paths in sorted(contour_paths.items()):
-        klass="index-contour" if level % 50 == 0 else "contour"
+        klass="index-contour" if level % INDEX_CONTOUR_INTERVAL_M == 0 else "contour"
         contour_svg.append(f'<path class="{klass}" d="{"".join(paths)}"/>')
 
     roads_svg=[]
@@ -277,9 +329,15 @@ def build_sheet(config, osm_ways, contours, bbox, scale, data_date: str) -> str:
             roads_svg.append(f'<path class="road {escape(highway)}" d="{d}"/>')
 
     route_svg = []
+    route_edges = []
     combined = []
+    def add_edges(points):
+        coords = [map_xy(tuple(point), bbox, frame) for point in points]
+        route_edges.extend(zip(coords, coords[1:]))
+
     for segment in config.get("route_segments", []):
         pts = route_points(segment, osm_ways)
+        add_edges(pts)
         if segment.get("style") == "approx":
             if combined:
                 route_svg.append(f'<path d="{svg_line(combined,bbox,frame)}" class="route-outline"/><path d="{svg_line(combined,bbox,frame)}" class="route"/>')
@@ -294,28 +352,36 @@ def build_sheet(config, osm_ways, contours, bbox, scale, data_date: str) -> str:
         d = svg_line(combined,bbox,frame)
         route_svg.append(f'<path d="{d}" class="route-outline"/><path d="{d}" class="route"/>')
     for connector in config.get("connectors", []):
+        add_edges(connector["points"])
         d = svg_line(connector["points"],bbox,frame)
         route_svg.append(f'<path d="{d}" class="connector-outline"/><path d="{d}" class="connector"/>')
+    bar_m = int(p.get("scale_bar_m", 500))
+    bar_w = bar_m / (max_e-min_e) * frame_w
+    blocked = [(x+50, y+frame_h-120, x+50+bar_w, y+frame_h),
+               (x+frame_w-140, y+50, x+frame_w, y+195)]
     for marker in config.get("markers", []):
         mx,my = map_xy(tuple(marker["coordinates"]),bbox,frame)
         anchor = marker.get("anchor","start")
         dx = float(marker.get("dx", 12 if anchor=="start" else -12))
         dy = float(marker.get("dy", -12))
         text_anchor = marker.get("text_anchor",anchor)
+        label_width = max(len(marker["label"]), len(marker.get("detail", ""))) * 35
+        label_x = mx+dx - {"start": 0, "middle": label_width/2, "end": label_width}.get(text_anchor, 0)
+        blocked.append((label_x, my+dy-35, label_x+label_width, my+dy+20))
+        blocked.append((mx-15, my-15, mx+15, my+15))
         route_svg.append(f'<circle cx="{mx:.2f}" cy="{my:.2f}" r="12" class="marker"/>')
         route_svg.append(f'<text x="{mx+dx:.2f}" y="{my+dy:.2f}" text-anchor="{text_anchor}" class="label">{escape(marker["label"])}</text>')
         if marker.get("detail"):
             route_svg.append(f'<text x="{mx+dx:.2f}" y="{my+dy+17:.2f}" text-anchor="{text_anchor}" class="small">{escape(marker["detail"])}</text>')
 
-    # True scale bar in the projected map frame.
-    bar_m = int(p.get("scale_bar_m", 500))
-    bar_w = bar_m / (max_e-min_e) * frame_w
+    elevation_labels = contour_elevation_labels(index_segments, frame, route_edges, blocked)
     svg = f'''<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="297mm" height="210mm" viewBox="0 0 {page_w} {page_h}" role="img" aria-labelledby="title desc">
 <title id="title">{title}</title><desc id="desc">A4 printable contour map at scale 1:{scale:,}, with TWD97 coordinate grid.</desc>
 <defs>
  <clipPath id="map-clip"><rect x="{x}" y="{y}" width="{frame_w}" height="{frame_h}"/></clipPath>
  <style>text{{font-family:sans-serif;fill:#202820}} .title{{font-size:62px;font-weight:700}} .subtitle{{font-size:31px;fill:#46564b}} .grid{{stroke:#496c8266;stroke-width:2;stroke-dasharray:7 7}} .coord{{font-size:23px;fill:#394c55;paint-order:stroke;stroke:white;stroke-width:5}} .contour{{fill:none;stroke:#997444;stroke-width:2.2;opacity:.85}} .index-contour{{fill:none;stroke:#76512c;stroke-width:4;opacity:.92}} .road{{fill:none;stroke:#aaa08d;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}} .road.footway,.road.path,.road.steps,.road.track{{stroke:#8f8674;stroke-width:3;stroke-dasharray:11 8}} .route-outline{{fill:none;stroke:white;stroke-width:25;stroke-linecap:round;stroke-linejoin:round}} .route{{fill:none;stroke:#e23c2f;stroke-width:15;stroke-linecap:round;stroke-linejoin:round}} .connector-outline{{fill:none;stroke:white;stroke-width:22;stroke-dasharray:24 18;stroke-linecap:round}} .connector{{fill:none;stroke:#ed8c20;stroke-width:12;stroke-dasharray:22 18;stroke-linecap:round}} .marker{{fill:white;stroke:#bd3328;stroke-width:8}} .label{{font-size:34px;font-weight:700;paint-order:stroke;stroke:white;stroke-width:9;stroke-linejoin:round}} .small{{font-size:28px;paint-order:stroke;stroke:white;stroke-width:8;stroke-linejoin:round}} .frame{{fill:none;stroke:#35433b;stroke-width:3}}</style>
-</defs>
+ <style>.contour-elevation{{font-size:30px;font-weight:700;fill:#63421f;paint-order:stroke;stroke:#fbf7eb;stroke-width:10;stroke-linejoin:round}}</style>
+ </defs>
 <rect width="2970" height="2100" fill="#fff"/>
 <text id="title" x="100" y="104" class="title">{title}</text>
 <text x="100" y="155" class="subtitle">{subtitle}</text>
@@ -324,6 +390,7 @@ def build_sheet(config, osm_ways, contours, bbox, scale, data_date: str) -> str:
 {''.join(roads_svg)}
 {''.join(contour_svg)}
 <g>{''.join(map_lines)}</g>
+<g>{''.join(elevation_labels)}</g>
 {''.join(route_svg)}
 </g>
 <rect x="{x}" y="{y}" width="{frame_w}" height="{frame_h}" class="frame"/>
