@@ -315,7 +315,6 @@ def build_sheet(config, osm_ways, contours, bbox, scale, data_date: str) -> str:
 <defs>
  <clipPath id="map-clip"><rect x="{x}" y="{y}" width="{frame_w}" height="{frame_h}"/></clipPath>
  <style>text{{font-family:sans-serif;fill:#202820}} .title{{font-size:62px;font-weight:700}} .subtitle{{font-size:31px;fill:#46564b}} .grid{{stroke:#496c8266;stroke-width:2;stroke-dasharray:7 7}} .coord{{font-size:23px;fill:#394c55;paint-order:stroke;stroke:white;stroke-width:5}} .contour{{fill:none;stroke:#997444;stroke-width:2.2;opacity:.85}} .index-contour{{fill:none;stroke:#76512c;stroke-width:4;opacity:.92}} .road{{fill:none;stroke:#aaa08d;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}} .road.footway,.road.path,.road.steps,.road.track{{stroke:#8f8674;stroke-width:3;stroke-dasharray:11 8}} .route-outline{{fill:none;stroke:white;stroke-width:25;stroke-linecap:round;stroke-linejoin:round}} .route{{fill:none;stroke:#e23c2f;stroke-width:15;stroke-linecap:round;stroke-linejoin:round}} .connector-outline{{fill:none;stroke:white;stroke-width:22;stroke-dasharray:24 18;stroke-linecap:round}} .connector{{fill:none;stroke:#ed8c20;stroke-width:12;stroke-dasharray:22 18;stroke-linecap:round}} .marker{{fill:white;stroke:#bd3328;stroke-width:8}} .label{{font-size:34px;font-weight:700;paint-order:stroke;stroke:white;stroke-width:9;stroke-linejoin:round}} .small{{font-size:28px;paint-order:stroke;stroke:white;stroke-width:8;stroke-linejoin:round}} .frame{{fill:none;stroke:#35433b;stroke-width:3}}</style>
- <marker id="north" markerWidth="12" markerHeight="12" refX="6" refY="6" orient="auto" markerUnits="userSpaceOnUse"><path d="M6 0 L12 12 L6 9 L0 12 Z" fill="#202820"/></marker>
 </defs>
 <rect width="2970" height="2100" fill="#fff"/>
 <text id="title" x="100" y="104" class="title">{title}</text>
@@ -328,10 +327,11 @@ def build_sheet(config, osm_ways, contours, bbox, scale, data_date: str) -> str:
 {''.join(route_svg)}
 </g>
 <rect x="{x}" y="{y}" width="{frame_w}" height="{frame_h}" class="frame"/>
-<g transform="translate({x+frame_w-95} {y+115})"><text x="0" y="-32" class="label" text-anchor="middle">N</text><path d="M0 0 L0 75" stroke="#202820" stroke-width="5" marker-end="url(#north)"/></g>
+<g transform="translate({x+frame_w-95} {y+115})"><text x="0" y="-32" class="label" text-anchor="middle">N</text><path d="M0 0 L14 37 L0 29 L-14 37 Z" fill="#202820"/><path d="M0 29 L0 75" stroke="#202820" stroke-width="5"/></g>
 <g transform="translate({x+50} {y+frame_h-55})"><rect width="{bar_w/2:.1f}" height="16" fill="#202820"/><rect x="{bar_w/2:.1f}" width="{bar_w/2:.1f}" height="16" fill="#fff" stroke="#202820" stroke-width="3"/><text x="{bar_w/2:.1f}" y="-16" class="small" text-anchor="middle">{bar_m} m</text></g>
 <text x="100" y="1970" class="small">高程資料：<a href="{DTM_INDEX_PAGE}">內政部 20 m 網格 DTM</a>｜等高距 10 m｜資料集版本 2026（各圖幅測製年份不同）｜<a href="{DTM_LICENSE}">政府資料開放授權第1版</a></text>
 <text x="100" y="2010" class="small">步道／道路：© OpenStreetMap contributors（ODbL）｜格網 {grid_spacing} m｜製圖日 {escape(data_date)}</text>
+<text x="100" y="2050" class="small">{escape(p.get("route_legend", ""))}</text>
 </svg>'''
     return svg
 

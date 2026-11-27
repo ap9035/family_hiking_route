@@ -1,0 +1,46 @@
+{
+  "title": "大崙頭山｜小溪頭順時針 O 型",
+  "description": "由太陽廣場旁石頭厝出發，經森林木棧道登乘風堡，再由自然步道及碧溪步道回起點；橙虛線標示老鷹平台支線及產道接駁。",
+  "subtitle": "① 石頭厝 → ② 森林木棧道 → ③ 老鷹平台支線 → ④ 乘風堡 → ⑤ 自然步道 → ⑥ 華朋觀景亭 → ①",
+  "bbox": [121.574, 25.103, 121.592, 25.119],
+  "output": "大崙頭山_O型路線圖.svg",
+  "scale_bar_m": 200,
+  "route_source": "依 OSM 已標繪步道及短段產道繪製，非 GPX 實測。",
+  "map_info": ["橙虛線：", "③ 老鷹平台往返支線", "⑤ 至 ⑥ 短段產道接駁", "蝸牛平台：木棧道前段", "請依現場標牌辨認"],
+  "print_map": {
+    "dtm_region": "臺北市",
+    "center": [25.1112, 121.5832],
+    "scale_denominator": 6500,
+    "grid_spacing_m": 250,
+    "map_width_mm": 277,
+    "map_height_mm": 165,
+    "top_margin_mm": 21,
+    "scale_bar_m": 200,
+    "route_legend": "順時針：木棧道上、自然步道下、碧溪步道返｜橙虛線：老鷹平台往返支線／產道接駁",
+    "output_prefix": "大崙頭山"
+  },
+  "route_segments": [
+    {"way_id": 153586419, "start_coordinates": [25.1139085, 121.5806724]},
+    {"way_id": 496460844, "end_coordinates": [25.1130021, 121.5830517]},
+    {"way_id": 503372619, "style": "approx"},
+    {"way_id": 496460844, "start_coordinates": [25.1130021, 121.5830517]},
+    {"way_id": 153586429, "start_coordinates": [25.1107240, 121.5864061], "end_coordinates": [25.1088322, 121.5853174]},
+    {"way_id": 153586429, "start_coordinates": [25.1088322, 121.5853174], "end_coordinates": [25.1096197, 121.5859041]},
+    {"way_id": 153592380},
+    {"way_id": 284243522},
+    {"way_id": 284243523},
+    {"way_id": 704300852, "start_coordinates": [25.1083235, 121.5814200], "end_coordinates": [25.1088858, 121.5810280], "style": "approx"},
+    {"way_id": 374694730, "reverse": true},
+    {"way_id": 284243524},
+    {"way_id": 496460844, "start_coordinates": [25.1135061, 121.5809528], "end_coordinates": [25.1135606, 121.5808415]},
+    {"way_id": 153586419, "reverse": true, "end_coordinates": [25.1139085, 121.5806724]}
+  ],
+  "markers": [
+    {"coordinates": [25.1139085, 121.5806724], "label": "① 太陽廣場／石頭厝", "anchor": "end", "dx": -16, "dy": -16},
+    {"coordinates": [25.1131830, 121.5815958], "label": "② 森林木棧道", "dx": 18, "dy": 38},
+    {"coordinates": [25.1135268, 121.5833072], "label": "③ 老鷹／風衝林平台", "dx": 14, "dy": -13},
+    {"coordinates": [25.1088322, 121.5853174], "label": "④ 乘風堡／大崙頭山", "dx": 13, "dy": 19},
+    {"coordinates": [25.1083235, 121.5814200], "label": "⑤ 自然步道下口", "dx": 14, "dy": 19},
+    {"coordinates": [25.1088725, 121.5809371], "label": "⑥ 華朋觀景亭", "anchor": "end", "dx": -13, "dy": -11}
+  ]
+}
